@@ -1,0 +1,9 @@
+.godot/
+.mono/
+.vs/
+bin/
+obj/
+build/
+*.translation
+*.keystore
+export_credentials.cfg
