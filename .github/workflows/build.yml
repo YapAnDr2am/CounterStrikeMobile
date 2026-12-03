@@ -1,0 +1,140 @@
+name: Build Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.3"
+  EXPORT_NAME: tactical5v5
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  export-android:
+    name: Export Android debug APK
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    container:
+      image: barichello/godot-ci:mono-4.3
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Export templates
+        run: |
+          set -e
+          TPL_ROOT="$HOME/.local/share/godot/export_templates"
+          TPL_DIR="$TPL_ROOT/${GODOT_VERSION}.stable.mono"
+          SRC="/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable.mono"
+          mkdir -p "$TPL_ROOT"
+          if [ -d "$TPL_DIR" ]; then
+            echo "Templates already in place"
+          elif [ -d "$SRC" ]; then
+            cp -r "$SRC" "$TPL_DIR"
+          else
+            echo "Templates not found in image, downloading"
+            wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_mono_export_templates.tpz" -O /tmp/templates.zip
+            unzip -q /tmp/templates.zip -d /tmp/templates
+            mkdir -p "$TPL_DIR"
+            mv /tmp/templates/templates/* "$TPL_DIR/"
+          fi
+          echo "Templates dir: $TPL_DIR"
+          ls "$TPL_DIR" | head -n 40
+
+      - name: Generate debug keystore
+        run: |
+          set -e
+          KS="$HOME/debug.keystore"
+          rm -f "$KS"
+          keytool -genkeypair -v \
+            -keystore "$KS" \
+            -storetype PKCS12 \
+            -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$KS" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+
+      - name: Configure Godot editor settings (Android SDK / JDK)
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK" ]; then
+            for d in /usr/lib/android-sdk /root/android-sdk /opt/android-sdk /usr/local/lib/android/sdk; do
+              if [ -d "$d" ]; then SDK="$d"; break; fi
+            done
+          fi
+          JDK="${JAVA_HOME:-}"
+          if [ -z "$JDK" ]; then
+            JDK="$(dirname "$(dirname "$(readlink -f "$(which javac)")")")"
+          fi
+          echo "Android SDK: $SDK"
+          echo "JDK: $JDK"
+          ls "$SDK" || true
+          ls "$SDK/build-tools" || true
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$SDK"
+          export/android/java_sdk_path = "$JDK"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          export/android/shutdown_adb_on_exit = true
+          EOF
+          sed -i 's/^          //' "$HOME/.config/godot/editor_settings-4.3.tres"
+
+      - name: Set version code
+        run: |
+          sed -i "s|^version/code=.*|version/code=${GITHUB_RUN_NUMBER}|" export_presets.cfg
+          sed -i "s|^version/name=.*|version/name=\"0.1.${GITHUB_RUN_NUMBER}\"|" export_presets.cfg
+          grep -E '^version/' export_presets.cfg
+
+      - name: Compile C# (clear error messages)
+        run: |
+          dotnet --version
+          dotnet build Tactical5v5.csproj -c Debug --nologo
+
+      - name: Import project
+        run: |
+          godot --headless --verbose --path . --import || true
+
+      - name: Export APK
+        run: |
+          mkdir -p build/android
+          godot --headless --verbose --path . --export-debug "Android" "build/android/${EXPORT_NAME}.apk" 2>&1 | tee build/export.log
+          if [ ! -f "build/android/${EXPORT_NAME}.apk" ]; then
+            echo "::error::APK was not produced. See export log above (search for ERROR)."
+            exit 1
+          fi
+          SIZE=$(du -h "build/android/${EXPORT_NAME}.apk" | cut -f1)
+          echo "### APK built: ${EXPORT_NAME}.apk (${SIZE})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tactical5v5-apk-${{ github.run_number }}
+          path: build/android/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload export log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-log-${{ github.run_number }}
+          path: build/export.log
+          if-no-files-found: ignore
+          retention-days: 7
