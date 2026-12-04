@@ -1,0 +1,44 @@
+{
+	"match": {
+		"halfRounds": 12,
+		"freezeTime": 15.0,
+		"roundTime": 115.0,
+		"roundEndDelay": 6.0,
+		"extraBuyTime": 0.0
+	},
+	"bomb": {
+		"timer": 40.0,
+		"plantTime": 3.2,
+		"defuseReach": 1.8,
+		"pickupRadius": 1.3,
+		"explosionRadius": 35.0,
+		"explosionDamage": 500.0
+	},
+	"money": { "start": 800, "max": 16000 },
+	"roundWin": {
+		"elimination": 3250,
+		"timeExpired": 3250,
+		"bombExploded": 3500,
+		"bombDefused": 3500
+	},
+	"lossBonus": [1400, 1900, 2400, 2900, 3400],
+	"bonuses": {
+		"plantTeamOnLoss": 800,
+		"planter": 300,
+		"defuser": 300,
+		"teamKillPenalty": -300,
+		"survivingAttackersGetNothingOnTimeout": true
+	},
+	"overtime": {
+		"enabled": true,
+		"halfRounds": 3,
+		"winRounds": 4,
+		"startMoney": 10000,
+		"resetMoneyEveryHalf": true
+	},
+	"defaults": {
+		"pistolT": "pistol_fang",
+		"pistolCT": "pistol_guard",
+		"knife": "knife_edge"
+	}
+}
