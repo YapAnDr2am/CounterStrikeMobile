@@ -1,0 +1,55 @@
+{
+	"difficulties": {
+		"easy": {
+			"name": "Лёгкий", "reaction": 0.65, "reactionJitter": 0.25, "turnSpeed": 150,
+			"aimError": 4.5, "headChance": 0.08, "spreadMul": 1.4, "semiDelay": 0.25,
+			"fov": 100, "viewRange": 45, "hearing": 0.7, "investigate": 0.4, "loseTrack": 2.5,
+			"strafeMode": 0, "burst": 5, "burstPause": 0.35, "grenade": 0.3, "radio": 0.6,
+			"speedMul": 0.92, "thinkInterval": 0.15, "buyDelayMin": 1.0, "buyDelayMax": 5.0
+		},
+		"normal": {
+			"name": "Нормальный", "reaction": 0.38, "reactionJitter": 0.15, "turnSpeed": 260,
+			"aimError": 2.2, "headChance": 0.2, "spreadMul": 1.15, "semiDelay": 0.12,
+			"fov": 110, "viewRange": 70, "hearing": 1.0, "investigate": 0.7, "loseTrack": 5,
+			"strafeMode": 1, "burst": 7, "burstPause": 0.22, "grenade": 0.6, "radio": 0.5,
+			"speedMul": 1.0, "thinkInterval": 0.1, "buyDelayMin": 0.5, "buyDelayMax": 3.5
+		},
+		"hard": {
+			"name": "Сложный", "reaction": 0.2, "reactionJitter": 0.08, "turnSpeed": 420,
+			"aimError": 0.9, "headChance": 0.4, "spreadMul": 1.0, "semiDelay": 0.03,
+			"fov": 120, "viewRange": 110, "hearing": 1.25, "investigate": 0.9, "loseTrack": 8,
+			"strafeMode": 2, "burst": 9, "burstPause": 0.12, "grenade": 1.0, "radio": 0.4,
+			"speedMul": 1.0, "thinkInterval": 0.08, "buyDelayMin": 0.3, "buyDelayMax": 2.5
+		}
+	},
+	"names": [
+		"Аксель", "Бруно", "Вега", "Гром", "Дозор", "Ёрш", "Жгут", "Закат", "Искра", "Кремень",
+		"Лис", "Мираж", "Ночь", "Оникс", "Пепел", "Рубеж", "Север", "Тайфун", "Улан", "Феникс",
+		"Хват", "Цитадель", "Шторм", "Эхо"
+	],
+	"places": { "nearSite": "у точки {site}", "mid": "в центре" },
+	"radio": {
+		"enemy_spotted": ["Вижу врага {loc}!", "Контакт {loc}!", "Противник {loc}, стреляю!", "Они {loc}!"],
+		"enemy_down": ["Один готов.", "Минус один.", "Есть!", "Лежит."],
+		"heard": ["Слышу шаги {loc}.", "Кто-то {loc}.", "Шум {loc}, проверяю."],
+		"going_plant": ["Несу бомбу на точку.", "Иду ставить.", "Прикройте, иду на точку."],
+		"planting": ["Ставлю бомбу!", "Закладываю, прикройте!"],
+		"bomb_planted": ["Бомба установлена, держим позицию.", "Заложено, держим!"],
+		"bomb_dropped": ["Бомба выпала {loc}!", "Подберите бомбу {loc}!"],
+		"defuse_alert": ["Обезвреживают! Назад к бомбе!", "Они на бомбе!"],
+		"defusing": ["Обезвреживаю!", "Разряжаю, прикройте!"],
+		"cover_me": ["Прикрываю.", "Держу вход."],
+		"cant_defuse": ["Не успеть, отхожу.", "Поздно, сохраняю оружие."],
+		"flash_out": ["Флэш!", "Бросаю светошумовую!"],
+		"grenade_out": ["Граната!", "Бросаю гранату!"],
+		"smoke_out": ["Дым!", "Ставлю дым."],
+		"decoy_out": ["Обманка пошла.", "Кидаю обманку."],
+		"buy_save": ["Экономим в этом раунде.", "Копим деньги."],
+		"buy_full": ["Беру полный комплект.", "Закупился."],
+		"buy_force": ["Форс-бай, берём всё!", "Тратим всё, терять нечего."],
+		"died": ["Меня убили {loc}!", "Я мёртв, они {loc}."],
+		"round_win": ["Так держать!", "Хороший раунд."],
+		"round_lose": ["Соберёмся в следующем.", "Проиграли, ничего."],
+		"replace": ["Я вместо вышедшего, держитесь.", "Беру слот на себя."]
+	}
+}
