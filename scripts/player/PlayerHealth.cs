@@ -26,6 +26,15 @@ public partial class PlayerHealth : Node
 		Changed?.Invoke();
 	}
 
+	// Принять состояние другого участника (замена игрока ботом). Здоровье 0 — мёртв.
+	public void Restore(int health, int armor, bool helmet)
+	{
+		Health = Mathf.Clamp(health, 0, MaxHealth);
+		Armor = Mathf.Clamp(armor, 0, MaxArmor);
+		HasHelmet = helmet;
+		Changed?.Invoke();
+	}
+
 	public void SetArmor(int armor, bool helmet)
 	{
 		Armor = Mathf.Clamp(armor, 0, MaxArmor);
