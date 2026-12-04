@@ -1,20 +1,15 @@
 using System.Collections.Generic;
 using Godot;
-using Tactical5v5.Economy;
 using Tactical5v5.Player;
 using Tactical5v5.UI;
 
 namespace Tactical5v5.Core;
 
-// Тестовая сцена цикла раундов. Позже заменится реальной картой, ботами и меню закупки.
+// Тестовая сцена цикла раундов и меню закупки. Позже заменится реальной картой и ботами.
 public partial class MatchTest : Node3D
 {
-	// Кнопка BUY по очереди покупает эти предметы (только в фазе закупки).
-	private static readonly string[] BuyCycle =
-	{
-		"gear_vest", "gear_helmet", "rifle_r4", "smg_hornet", "sniper_hawk", "shotgun_bastion",
-		"nade_flash", "nade_smoke", "nade_frag", "gear_defuse", "pistol_revolver"
-	};
+	// Деньги игрока в первом раунде для проверки меню закупки.
+	private const int TestMoney = 12000;
 
 	private readonly List<(PlayerSlot slot, TargetDummy dummy, DummyMatchActor actor)> _bots =
 		new List<(PlayerSlot slot, TargetDummy dummy, DummyMatchActor actor)>();
@@ -23,7 +18,7 @@ public partial class MatchTest : Node3D
 	private PlayerController _player;
 	private PlayerSlot _local;
 	private BombSite _siteA;
-	private int _buyIndex;
+	private BuyMenu _buyMenu;
 
 	public override void _Ready()
 	{
@@ -71,16 +66,19 @@ public partial class MatchTest : Node3D
 		matchHud.Init(_match, _local, _player);
 		hud.AddChild(matchHud);
 
+		_buyMenu = new BuyMenu();
+		_buyMenu.Init(_match, _local);
+		AddChild(_buyMenu);
+
 		_match.SidesSwitched += RecolorDummies;
 		_match.MatchEnded += OnMatchEnded;
-		InputBridge.ActionPressed += OnAction;
 
 		_match.StartMatch();
+		_local.Money = TestMoney;
 	}
 
 	public override void _ExitTree()
 	{
-		InputBridge.ActionPressed -= OnAction;
 		if (_match != null && IsInstanceValid(_match))
 		{
 			_match.SidesSwitched -= RecolorDummies;
@@ -136,25 +134,9 @@ public partial class MatchTest : Node3D
 			if (IsInstanceValid(this) && IsInsideTree())
 			{
 				_match.StartMatch();
+				_local.Money = TestMoney;
 			}
 		};
-	}
-
-	private void OnAction(ControlAction action)
-	{
-		if (action != ControlAction.Buy)
-		{
-			return;
-		}
-
-		string id = BuyCycle[_buyIndex % BuyCycle.Length];
-		_buyIndex++;
-
-		BuyResult result = _match.TryBuy(_local, id, out string name);
-		string title = name == "" ? id : name;
-		_match.Say(result == BuyResult.Ok
-			? $"Куплено: {title}"
-			: $"{title}: {BuyService.Describe(result)}");
 	}
 
 	private void BuildWorld()
