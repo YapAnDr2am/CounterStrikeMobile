@@ -1,0 +1,17 @@
+{
+	"defaultCategory": "rifles",
+	"columns": 3,
+	"toastSeconds": 2.5,
+	"quickBuy": {
+		"T": {
+			"primary": ["rifle_r4", "rifle_ridge", "smg_wasp", "shotgun_sawn"],
+			"pistol": ["pistol_stinger", "pistol_twins"],
+			"grenades": ["nade_flash", "nade_smoke", "nade_frag", "nade_fire"]
+		},
+		"CT": {
+			"primary": ["rifle_meridian", "rifle_dart", "smg_hornet", "shotgun_bastion"],
+			"pistol": ["pistol_stinger", "pistol_twins"],
+			"grenades": ["nade_flash", "nade_smoke", "nade_frag", "nade_fire"]
+		}
+	}
+}
