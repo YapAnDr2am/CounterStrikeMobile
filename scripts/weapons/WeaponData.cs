@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using Tactical5v5.Core;
 
 namespace Tactical5v5.Weapons;
 
@@ -8,11 +9,18 @@ public class WeaponData
 {
 	public string Id = "";
 	public string Name = "";
-	// 0 — основное, 1 — пистолет, 2 — нож.
+	// pistol, smg, rifle, sniper, shotgun, machinegun, taser, knife.
+	public string Category = "";
+	// Группа меню закупки (берётся из classes в JSON).
+	public string BuyGroup = "";
+	public TeamSide Side = TeamSide.Any;
+	public bool Suppressed;
+
+	// 0 — основное, 1 — пистолет, 2 — нож, 3 — электрошокер.
 	public int Slot;
 	public bool Auto;
 	public float Damage = 30f;
-	// Доля урона, которая проходит сквозь броню (множитель 0.5 внутри формулы CS).
+	// Доля урона, которая проходит сквозь броню (внутри формулы CS множитель 0.5).
 	public float ArmorRatio = 1f;
 	// Дальность в метрах.
 	public float Range = 100f;
@@ -67,39 +75,42 @@ public class WeaponData
 	{
 		var w = new WeaponData
 		{
-			Id = S(d, "id", ""),
-			Name = S(d, "name", ""),
-			Slot = I(d, "slot", 0),
-			Auto = B(d, "auto", false),
-			Damage = F(d, "damage", 30f),
-			ArmorRatio = F(d, "armorRatio", 1f),
-			Range = F(d, "range", 100f),
-			RangeModifier = F(d, "rangeModifier", 0.98f),
-			Rpm = F(d, "rpm", 600f),
-			Pellets = I(d, "pellets", 1),
-			MagSize = I(d, "magSize", 30),
-			Reserve = I(d, "reserve", 90),
-			ReloadTime = F(d, "reloadTime", 2.4f),
-			DrawTime = F(d, "drawTime", 0.8f),
-			MoveSpeed = F(d, "moveSpeed", 5.5f),
-			PenetrationDepth = F(d, "penetrationDepth", 0f),
-			WallDamageMul = F(d, "wallDamageMul", 0.7f),
-			SpreadBase = F(d, "spreadBase", 0f),
-			CrouchMul = F(d, "crouchMul", 0.75f),
-			SpreadMove = F(d, "spreadMove", 0f),
-			SpreadAir = F(d, "spreadAir", 0f),
-			SpreadPerShot = F(d, "spreadPerShot", 0f),
-			SpreadMax = F(d, "spreadMax", 0f),
-			SpreadRecovery = F(d, "spreadRecovery", 5f),
-			UnscopedSpread = F(d, "unscopedSpread", 0f),
-			ZoomFov = F(d, "zoomFov", 0f),
-			RecoilScale = F(d, "recoilScale", 1f),
-			RecoilResetTime = F(d, "recoilResetTime", 0.4f),
-			RecoilRecovery = F(d, "recoilRecovery", 10f),
-			SoundRadius = F(d, "soundRadius", 50f),
-			ShotWeight = F(d, "shotWeight", 0.5f),
-			Price = I(d, "price", 0),
-			KillReward = I(d, "killReward", 300)
+			Id = DataReader.S(d, "id", ""),
+			Name = DataReader.S(d, "name", ""),
+			Category = DataReader.S(d, "category", ""),
+			Side = TeamSideUtil.Parse(DataReader.S(d, "side", "any")),
+			Suppressed = DataReader.B(d, "suppressed", false),
+			Slot = DataReader.I(d, "slot", 0),
+			Auto = DataReader.B(d, "auto", false),
+			Damage = DataReader.F(d, "damage", 30f),
+			ArmorRatio = DataReader.F(d, "armorRatio", 1f),
+			Range = DataReader.F(d, "range", 100f),
+			RangeModifier = DataReader.F(d, "rangeModifier", 0.98f),
+			Rpm = DataReader.F(d, "rpm", 600f),
+			Pellets = DataReader.I(d, "pellets", 1),
+			MagSize = DataReader.I(d, "magSize", 30),
+			Reserve = DataReader.I(d, "reserve", 90),
+			ReloadTime = DataReader.F(d, "reloadTime", 2.4f),
+			DrawTime = DataReader.F(d, "drawTime", 0.8f),
+			MoveSpeed = DataReader.F(d, "moveSpeed", 5.5f),
+			PenetrationDepth = DataReader.F(d, "penetrationDepth", 0f),
+			WallDamageMul = DataReader.F(d, "wallDamageMul", 0.7f),
+			SpreadBase = DataReader.F(d, "spreadBase", 0f),
+			CrouchMul = DataReader.F(d, "crouchMul", 0.75f),
+			SpreadMove = DataReader.F(d, "spreadMove", 0f),
+			SpreadAir = DataReader.F(d, "spreadAir", 0f),
+			SpreadPerShot = DataReader.F(d, "spreadPerShot", 0f),
+			SpreadMax = DataReader.F(d, "spreadMax", 0f),
+			SpreadRecovery = DataReader.F(d, "spreadRecovery", 5f),
+			UnscopedSpread = DataReader.F(d, "unscopedSpread", 0f),
+			ZoomFov = DataReader.F(d, "zoomFov", 0f),
+			RecoilScale = DataReader.F(d, "recoilScale", 1f),
+			RecoilResetTime = DataReader.F(d, "recoilResetTime", 0.4f),
+			RecoilRecovery = DataReader.F(d, "recoilRecovery", 10f),
+			SoundRadius = DataReader.F(d, "soundRadius", 50f),
+			ShotWeight = DataReader.F(d, "shotWeight", 0.5f),
+			Price = DataReader.I(d, "price", 0),
+			KillReward = DataReader.I(d, "killReward", 300)
 		};
 
 		if (d.TryGetValue("viewSize", out Variant vs) && vs.VariantType == Variant.Type.Array)
@@ -114,29 +125,38 @@ public class WeaponData
 			}
 		}
 
-		string colorText = S(d, "viewColor", "");
+		string colorText = DataReader.S(d, "viewColor", "");
 		if (colorText != "" && Color.HtmlIsValid(colorText))
 		{
 			w.ViewColor = Color.FromHtml(colorText);
 		}
 
-		if (d.TryGetValue("recoil", out Variant rv) && rv.VariantType == Variant.Type.Array)
+		// Явный паттерн важнее генератора.
+		foreach (Variant item in DataReader.A(d, "recoil"))
 		{
-			foreach (Variant item in rv.AsGodotArray())
+			if (item.VariantType != Variant.Type.Array)
 			{
-				if (item.VariantType != Variant.Type.Array)
-				{
-					continue;
-				}
+				continue;
+			}
 
-				var pair = item.AsGodotArray();
-				if (pair.Count < 2)
-				{
-					continue;
-				}
-
+			var pair = item.AsGodotArray();
+			if (pair.Count >= 2)
+			{
 				w.Recoil.Add(new Vector2((float)pair[0].AsDouble(), (float)pair[1].AsDouble()));
 			}
+		}
+
+		if (w.Recoil.Count == 0 && d.ContainsKey("recoilGen"))
+		{
+			var g = DataReader.D(d, "recoilGen");
+			w.Recoil = RecoilPattern.Generate(
+				DataReader.I(g, "shots", 30),
+				DataReader.F(g, "climb", 8f),
+				DataReader.F(g, "climbShots", 10f),
+				DataReader.F(g, "sway", 2f),
+				DataReader.F(g, "period", 12f),
+				DataReader.F(g, "jitter", 0.2f),
+				DataReader.I(g, "seed", 1));
 		}
 
 		if (w.Recoil.Count == 0)
@@ -145,25 +165,5 @@ public class WeaponData
 		}
 
 		return w;
-	}
-
-	private static float F(Godot.Collections.Dictionary d, string key, float def)
-	{
-		return d.TryGetValue(key, out Variant v) ? (float)v.AsDouble() : def;
-	}
-
-	private static int I(Godot.Collections.Dictionary d, string key, int def)
-	{
-		return d.TryGetValue(key, out Variant v) ? (int)v.AsDouble() : def;
-	}
-
-	private static bool B(Godot.Collections.Dictionary d, string key, bool def)
-	{
-		return d.TryGetValue(key, out Variant v) ? v.AsBool() : def;
-	}
-
-	private static string S(Godot.Collections.Dictionary d, string key, string def)
-	{
-		return d.TryGetValue(key, out Variant v) ? v.AsString() : def;
 	}
 }
