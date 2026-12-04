@@ -9,11 +9,21 @@ public static class InputBridge
 {
 	private static readonly bool[] Down = new bool[Enum.GetValues<ControlAction>().Length];
 	private static Vector2 _look;
+	private static Vector2 _move;
 
 	public static ControlSettings Settings { get; set; } = ControlSettings.CreateDefault();
 
+	// Закупка: нельзя двигаться и прыгать.
+	public static bool MoveLocked { get; set; }
+	// Закупка: нельзя стрелять.
+	public static bool FireLocked { get; set; }
+
 	// X: вправо (+1), Y: вперёд (+1). Длина вектора 0..1.
-	public static Vector2 Move { get; set; }
+	public static Vector2 Move
+	{
+		get => MoveLocked ? Vector2.Zero : _move;
+		set => _move = value;
+	}
 
 	public static event Action<ControlAction> ActionPressed;
 	public static event Action<ControlAction> ActionReleased;
@@ -23,13 +33,18 @@ public static class InputBridge
 		return Down[(int)action];
 	}
 
-	public static bool Fire => IsDown(ControlAction.FireLeft) || IsDown(ControlAction.FireRight);
+	public static bool Fire => !FireLocked && (IsDown(ControlAction.FireLeft) || IsDown(ControlAction.FireRight));
 	public static bool Aiming => IsDown(ControlAction.Aim);
 	public static bool Crouching => IsDown(ControlAction.Crouch);
 	public static bool ScoreboardHeld => IsDown(ControlAction.Scoreboard);
 
 	public static void Press(ControlAction action)
 	{
+		if (MoveLocked && action == ControlAction.Jump)
+		{
+			return;
+		}
+
 		if (IsToggle(action))
 		{
 			SetState(action, !Down[(int)action]);
@@ -70,7 +85,7 @@ public static class InputBridge
 			SetState((ControlAction)i, false);
 		}
 
-		Move = Vector2.Zero;
+		_move = Vector2.Zero;
 	}
 
 	private static bool IsToggle(ControlAction action)
