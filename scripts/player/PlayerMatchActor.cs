@@ -1,11 +1,12 @@
 using Godot;
 using Tactical5v5.Core;
 using Tactical5v5.Economy;
+using Tactical5v5.Weapons;
 
 namespace Tactical5v5.Player;
 
 // Адаптер: делает локального игрока участником матча.
-public sealed class PlayerMatchActor : IMatchActor
+public sealed class PlayerMatchActor : IMatchActor, IBlindable
 {
 	private readonly PlayerController _player;
 
@@ -34,5 +35,10 @@ public sealed class PlayerMatchActor : IMatchActor
 	{
 		InputBridge.MoveLocked = frozen;
 		InputBridge.FireLocked = frozen;
+	}
+
+	public void Blind(float seconds)
+	{
+		GrenadeEffects.RaiseLocalFlashed(seconds);
 	}
 }
