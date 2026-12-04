@@ -8,7 +8,10 @@ public enum SoundKind
 	Landing,
 	Jump,
 	Shot,
-	Reload
+	Reload,
+	BombPlant,
+	BombDefuse,
+	BombBeep
 }
 
 // Шина звуковых событий. Боты подписываются и «слышат» всё, что попадает в радиус.
