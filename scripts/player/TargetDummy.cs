@@ -2,20 +2,27 @@ using Godot;
 
 namespace Tactical5v5.Player;
 
-// Тренировочная мишень с зонами попадания, бронёй и респауном. Для проверки стрельбы.
+// Тренировочная мишень с зонами попадания и бронёй. Может быть участником матча (см. DummyMatchActor).
 public partial class TargetDummy : Node3D
 {
 	public int StartArmor;
 	public bool StartHelmet;
 	public float StrafeAmplitude;
 	public float StrafeSpeed = 1f;
+	// false — респавном управляет MatchManager.
+	public bool AutoRespawn = true;
+	public string DisplayName = "";
 
 	private PlayerHealth _health;
 	private HitboxRig _rig;
 	private Node3D _visual;
+	private StandardMaterial3D _torsoMaterial;
+	private Color _torsoColor = new Color(0.75f, 0.25f, 0.20f);
 	private Label3D _label;
 	private Vector3 _origin;
 	private float _time;
+
+	public PlayerHealth Health => _health;
 
 	public override void _Ready()
 	{
@@ -57,6 +64,32 @@ public partial class TargetDummy : Node3D
 		}
 	}
 
+	public void SetTeamColor(Color color)
+	{
+		_torsoColor = color;
+		if (_torsoMaterial != null)
+		{
+			_torsoMaterial.AlbedoColor = color;
+		}
+	}
+
+	// Новый раунд: поставить на место, вернуть здоровье и показать модель.
+	public void RoundReset(Vector3 position, float yaw)
+	{
+		Position = position;
+		Rotation = new Vector3(0f, yaw, 0f);
+		_origin = position;
+		_time = 0f;
+		_health.Reset(0, false);
+		_rig.SetEnabled(true);
+		_visual.Visible = true;
+
+		if (!IsInGroup(AimAssist.TargetGroup))
+		{
+			AddToGroup(AimAssist.TargetGroup);
+		}
+	}
+
 	private void BuildVisual()
 	{
 		_visual = new Node3D();
@@ -67,17 +100,21 @@ public partial class TargetDummy : Node3D
 		float body = h * 0.41f;
 		float head = h * 0.18f;
 
-		AddBox(new Vector3(0f, legs * 0.5f, 0f), new Vector3(0.55f, legs, 0.35f), new Color(0.25f, 0.30f, 0.45f));
-		AddBox(new Vector3(0f, legs + body * 0.5f, 0f), new Vector3(0.68f, body, 0.42f), new Color(0.75f, 0.25f, 0.20f));
-		AddBox(new Vector3(0f, legs + body + head * 0.5f, 0f), new Vector3(0.30f, head, 0.30f), new Color(0.85f, 0.70f, 0.55f));
+		_torsoMaterial = new StandardMaterial3D { AlbedoColor = _torsoColor };
+
+		AddBox(new Vector3(0f, legs * 0.5f, 0f), new Vector3(0.55f, legs, 0.35f),
+			new StandardMaterial3D { AlbedoColor = new Color(0.25f, 0.30f, 0.45f) });
+		AddBox(new Vector3(0f, legs + body * 0.5f, 0f), new Vector3(0.68f, body, 0.42f), _torsoMaterial);
+		AddBox(new Vector3(0f, legs + body + head * 0.5f, 0f), new Vector3(0.30f, head, 0.30f),
+			new StandardMaterial3D { AlbedoColor = new Color(0.85f, 0.70f, 0.55f) });
 	}
 
-	private void AddBox(Vector3 position, Vector3 size, Color color)
+	private void AddBox(Vector3 position, Vector3 size, StandardMaterial3D material)
 	{
 		_visual.AddChild(new MeshInstance3D
 		{
 			Mesh = new BoxMesh { Size = size },
-			MaterialOverride = new StandardMaterial3D { AlbedoColor = color },
+			MaterialOverride = material,
 			Position = position
 		});
 	}
@@ -89,9 +126,10 @@ public partial class TargetDummy : Node3D
 			return;
 		}
 
+		string title = DisplayName == "" ? "" : DisplayName + "\n";
 		_label.Text = _health.Alive
-			? $"HP {_health.Health}  AR {_health.Armor}{(_health.HasHelmet ? "+H" : "")}"
-			: "DEAD";
+			? $"{title}HP {_health.Health}  AR {_health.Armor}{(_health.HasHelmet ? "+H" : "")}"
+			: $"{title}DEAD";
 	}
 
 	private void OnDied(Node attacker)
@@ -100,21 +138,18 @@ public partial class TargetDummy : Node3D
 		_visual.Visible = false;
 		RemoveFromGroup(AimAssist.TargetGroup);
 
+		if (!AutoRespawn)
+		{
+			return;
+		}
+
 		GetTree().CreateTimer(3.0).Timeout += () =>
 		{
 			if (IsInstanceValid(this) && IsInsideTree())
 			{
-				Respawn();
+				RoundReset(_origin, Rotation.Y);
+				_health.Reset(StartArmor, StartHelmet);
 			}
 		};
-	}
-
-	private void Respawn()
-	{
-		Position = _origin;
-		_health.Reset(StartArmor, StartHelmet);
-		_rig.SetEnabled(true);
-		_visual.Visible = true;
-		AddToGroup(AimAssist.TargetGroup);
 	}
 }
