@@ -13,15 +13,17 @@ public static class InputBridge
 
 	public static ControlSettings Settings { get; set; } = ControlSettings.CreateDefault();
 
-	// Закупка: нельзя двигаться и прыгать.
+	// Закупка (фаза заморозки): нельзя двигаться и прыгать.
 	public static bool MoveLocked { get; set; }
-	// Закупка: нельзя стрелять.
+	// Закупка (фаза заморозки): нельзя стрелять.
 	public static bool FireLocked { get; set; }
+	// Открыто полноэкранное меню (закупка): игровой ввод отключён целиком.
+	public static bool UiBlocked { get; set; }
 
 	// X: вправо (+1), Y: вперёд (+1). Длина вектора 0..1.
 	public static Vector2 Move
 	{
-		get => MoveLocked ? Vector2.Zero : _move;
+		get => (MoveLocked || UiBlocked) ? Vector2.Zero : _move;
 		set => _move = value;
 	}
 
@@ -33,13 +35,19 @@ public static class InputBridge
 		return Down[(int)action];
 	}
 
-	public static bool Fire => !FireLocked && (IsDown(ControlAction.FireLeft) || IsDown(ControlAction.FireRight));
+	public static bool Fire =>
+		!FireLocked && !UiBlocked && (IsDown(ControlAction.FireLeft) || IsDown(ControlAction.FireRight));
 	public static bool Aiming => IsDown(ControlAction.Aim);
 	public static bool Crouching => IsDown(ControlAction.Crouch);
 	public static bool ScoreboardHeld => IsDown(ControlAction.Scoreboard);
 
 	public static void Press(ControlAction action)
 	{
+		if (UiBlocked)
+		{
+			return;
+		}
+
 		if (MoveLocked && action == ControlAction.Jump)
 		{
 			return;
@@ -67,6 +75,11 @@ public static class InputBridge
 	// Накопить поворот в радианах: X — вправо, Y — вверх.
 	public static void AddLook(Vector2 radians)
 	{
+		if (UiBlocked)
+		{
+			return;
+		}
+
 		_look += radians;
 	}
 
@@ -86,6 +99,7 @@ public static class InputBridge
 		}
 
 		_move = Vector2.Zero;
+		_look = Vector2.Zero;
 	}
 
 	private static bool IsToggle(ControlAction action)
