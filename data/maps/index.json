@@ -1,0 +1,6 @@
+{
+	"maps": [
+		{ "id": "canyon", "name": "Каньон", "file": "res://data/maps/canyon.json" },
+		{ "id": "foundry", "name": "Фабрика", "file": "res://data/maps/foundry.json" }
+	]
+}
