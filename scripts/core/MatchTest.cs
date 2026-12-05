@@ -1,17 +1,18 @@
 using Godot;
-using System.Collections.Generic;
 using Tactical5v5.Bots;
+using Tactical5v5.Maps;
 using Tactical5v5.Player;
 using Tactical5v5.UI;
 
 namespace Tactical5v5.Core;
 
-// Тестовая сцена: матч 5 на 5 с ботами, закупкой, бомбой и навигацией.
+// Тестовая сцена: матч 5 на 5 с ботами на карте из data/maps.
 public partial class MatchTest : Node3D
 {
 	// Деньги игрока в первом раунде для проверки меню закупки.
 	private const int TestMoney = 12000;
 
+	private MapInstance _map;
 	private MatchManager _match;
 	private BotManager _bots;
 	private PlayerController _player;
@@ -19,36 +20,26 @@ public partial class MatchTest : Node3D
 	private PlayerSlot _human2Slot;
 	private TargetDummy _human2;
 	private DummyMatchActor _human2Actor;
-	private BombSite _siteA;
 	private BuyMenu _buyMenu;
-	private NavigationRegion3D _nav;
 	private Button _replaceButton;
 	private Button _difficultyButton;
 	private BotDifficulty _enemyDifficulty = BotDifficulty.Normal;
 
 	public override void _Ready()
 	{
-		BuildWorld();
+		MapData data = MapRegistry.LoadSelected();
+		_map = MapInstance.Create(data);
+		AddChild(_map);
+		_map.Build();
 
-		_player = new PlayerController { Position = new Vector3(0f, 0f, -34f) };
+		_player = new PlayerController();
 		AddChild(_player);
 
 		AddChild(new TouchControls());
 
 		_match = new MatchManager();
 		AddChild(_match);
-
-		var attack = new List<SpawnPoint>();
-		var defense = new List<SpawnPoint>();
-		for (int i = 0; i < 5; i++)
-		{
-			float x = -4f + i * 2f;
-			attack.Add(new SpawnPoint(new Vector3(x, 0f, 16f), 0f));
-			defense.Add(new SpawnPoint(new Vector3(x, 0f, -34f), Mathf.Pi));
-		}
-
-		_match.SetSpawns(TeamSide.T, attack);
-		_match.SetSpawns(TeamSide.CT, defense);
+		_map.ApplySpawns(_match);
 
 		// Команда A: вы, «Игрок 2» (мишень, считается человеком) и три бота.
 		_local = _match.AddPlayer("Вы", TeamId.A, new PlayerMatchActor(_player), false);
@@ -65,7 +56,7 @@ public partial class MatchTest : Node3D
 		_bots.FillTeam(TeamId.B, 5, _enemyDifficulty);
 
 		BuildHud();
-		BuildDebugButtons();
+		BuildDebugButtons(data);
 
 		_match.SidesSwitched += OnSidesSwitched;
 		_match.MatchEnded += OnMatchEnded;
@@ -86,7 +77,7 @@ public partial class MatchTest : Node3D
 	public override void _Process(double delta)
 	{
 		// «Игрок 2» с бомбой сам ставит её на точку A через 6 секунд раунда.
-		if (_human2Actor == null || _human2Slot == null)
+		if (_human2Actor == null || _human2Slot == null || _human2 == null)
 		{
 			return;
 		}
@@ -100,7 +91,7 @@ public partial class MatchTest : Node3D
 
 		if (isCarrier && _match.Bomb.State == BombState.Carried)
 		{
-			_human2.GlobalPosition = _siteA.GlobalPosition;
+			_human2.GlobalPosition = _map.SitePosition(0);
 		}
 
 		_human2Actor.ForceUse = isCarrier;
@@ -121,6 +112,10 @@ public partial class MatchTest : Node3D
 		matchHud.Init(_match, _local, _player);
 		hud.AddChild(matchHud);
 
+		var radar = new Radar();
+		radar.Init(_match, _local, _player);
+		hud.AddChild(radar);
+
 		var radio = new RadioFeed();
 		radio.Init(_local.Team);
 		hud.AddChild(radio);
@@ -132,19 +127,23 @@ public partial class MatchTest : Node3D
 		AddChild(_buyMenu);
 	}
 
-	private void BuildDebugButtons()
+	private void BuildDebugButtons(MapData data)
 	{
 		var layer = new CanvasLayer { Layer = 11 };
 		AddChild(layer);
 
-		_replaceButton = MakeButton("Игрок 2 вышел", new Vector2(24f, 300f));
+		_replaceButton = MakeButton("Игрок 2 вышел", new Vector2(640f, 880f));
 		_replaceButton.Pressed += OnReplacePressed;
 		layer.AddChild(_replaceButton);
 
-		_difficultyButton = MakeButton("", new Vector2(24f, 380f));
+		_difficultyButton = MakeButton("", new Vector2(900f, 880f));
 		_difficultyButton.Pressed += OnDifficultyPressed;
 		layer.AddChild(_difficultyButton);
 		UpdateDifficultyText();
+
+		Button mapButton = MakeButton("Карта: " + data.Name, new Vector2(640f, 950f));
+		mapButton.Pressed += OnMapPressed;
+		layer.AddChild(mapButton);
 	}
 
 	private static Button MakeButton(string text, Vector2 position)
@@ -153,10 +152,10 @@ public partial class MatchTest : Node3D
 		{
 			Text = text,
 			Position = position,
-			CustomMinimumSize = new Vector2(300f, 64f),
+			CustomMinimumSize = new Vector2(240f, 60f),
 			FocusMode = Control.FocusModeEnum.None
 		};
-		button.AddThemeFontSizeOverride("font_size", 22);
+		button.AddThemeFontSizeOverride("font_size", 20);
 		return button;
 	}
 
@@ -171,7 +170,7 @@ public partial class MatchTest : Node3D
 		_human2 = null;
 		_human2Actor = null;
 		_replaceButton.Disabled = true;
-		_replaceButton.Text = "Игрок 2 заменён ботом";
+		_replaceButton.Text = "Игрок 2 заменён";
 	}
 
 	private void OnDifficultyPressed()
@@ -184,6 +183,13 @@ public partial class MatchTest : Node3D
 	private void UpdateDifficultyText()
 	{
 		_difficultyButton.Text = "Враги: " + BotConfig.Skill(_enemyDifficulty).Name;
+	}
+
+	// Выбор карты переживает перезагрузку сцены.
+	private void OnMapPressed()
+	{
+		MapRegistry.CycleSelected();
+		GetTree().CallDeferred(SceneTree.MethodName.ReloadCurrentScene);
 	}
 
 	// ---------- События матча ----------
@@ -208,57 +214,5 @@ public partial class MatchTest : Node3D
 				_local.Money = TestMoney;
 			}
 		};
-	}
-
-	// ---------- Мир ----------
-
-	private void BuildWorld()
-	{
-		var env = new Godot.Environment
-		{
-			BackgroundMode = Godot.Environment.BGMode.Color,
-			BackgroundColor = new Color(0.55f, 0.70f, 0.85f),
-			AmbientLightSource = Godot.Environment.AmbientSource.Color,
-			AmbientLightColor = Colors.White,
-			AmbientLightEnergy = 0.5f
-		};
-		AddChild(new WorldEnvironment { Environment = env });
-		AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-55f, 35f, 0f) });
-
-		// Всё, что должно влиять на навигацию, лежит внутри региона.
-		_nav = new NavigationRegion3D
-		{
-			NavigationMesh = new NavigationMesh { AgentRadius = 0.5f, AgentHeight = 1.8f }
-		};
-		AddChild(_nav);
-
-		AddSolid(new Vector3(0f, -0.5f, -10f), new Vector3(100f, 1f, 100f), new Color(0.35f, 0.38f, 0.35f));
-		AddSolid(new Vector3(0f, 1.2f, -10f), new Vector3(2f, 2.4f, 8f), new Color(0.6f, 0.55f, 0.45f));
-		AddSolid(new Vector3(-8f, 0.6f, -4f), new Vector3(2f, 1.2f, 2f), new Color(0.55f, 0.45f, 0.3f));
-		AddSolid(new Vector3(8f, 0.6f, -4f), new Vector3(2f, 1.2f, 2f), new Color(0.55f, 0.45f, 0.3f));
-		AddSolid(new Vector3(-14f, 0.6f, -20f), new Vector3(3f, 1.2f, 1f), new Color(0.5f, 0.5f, 0.55f));
-		AddSolid(new Vector3(14f, 0.6f, -20f), new Vector3(3f, 1.2f, 1f), new Color(0.5f, 0.5f, 0.55f));
-		AddSolid(new Vector3(-14f, 1.5f, -6f), new Vector3(1f, 3f, 6f), new Color(0.6f, 0.55f, 0.45f));
-		AddSolid(new Vector3(14f, 1.5f, -6f), new Vector3(1f, 3f, 6f), new Color(0.6f, 0.55f, 0.45f));
-
-		// Точки закладки. Они лежат вне региона и не мешают запеканию.
-		_siteA = new BombSite { SiteName = "A", Radius = 6f, Position = new Vector3(-14f, 0f, -12f) };
-		AddChild(_siteA);
-		AddChild(new BombSite { SiteName = "B", Radius = 6f, Position = new Vector3(14f, 0f, -12f) });
-
-		// Запекаем сразу, в том же потоке: карта небольшая.
-		_nav.BakeNavigationMesh(false);
-	}
-
-	private void AddSolid(Vector3 center, Vector3 size, Color color)
-	{
-		var body = new StaticBody3D { Position = center };
-		body.AddChild(new MeshInstance3D
-		{
-			Mesh = new BoxMesh { Size = size },
-			MaterialOverride = new StandardMaterial3D { AlbedoColor = color }
-		});
-		body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
-		_nav.AddChild(body);
 	}
 }
