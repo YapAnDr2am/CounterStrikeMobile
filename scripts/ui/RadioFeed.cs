@@ -44,7 +44,7 @@ public partial class RadioFeed : Control
 
 		_label = new Label
 		{
-			Position = new Vector2(24f, 170f),
+			Position = new Vector2(260f, 150f),
 			MouseFilter = MouseFilterEnum.Ignore
 		};
 		_label.AddThemeFontSizeOverride("font_size", 22);
