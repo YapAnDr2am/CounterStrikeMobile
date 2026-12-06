@@ -17,6 +17,7 @@ public static class Ballistics
 	public const float PlayerPenetrationMul = 0.9f;
 
 	// Возвращает точку, где закончился путь пули (для трассера).
+	// wallNormals (необязательно) получает нормали стен в том же порядке, что и wallImpacts.
 	public static Vector3 Trace(
 		PhysicsDirectSpaceState3D space,
 		Vector3 origin,
@@ -25,7 +26,8 @@ public static class Ballistics
 		Node attacker,
 		Godot.Collections.Array<Rid> exclude,
 		List<HitReport> reports,
-		List<Vector3> wallImpacts)
+		List<Vector3> wallImpacts,
+		List<Vector3> wallNormals = null)
 	{
 		var excl = exclude.Duplicate();
 
@@ -98,6 +100,7 @@ public static class Ballistics
 
 			// Стена.
 			wallImpacts.Add(point);
+			wallNormals?.Add(hit["normal"].AsVector3());
 			if (penetrations >= MaxWallPenetrations || weapon.PenetrationDepth <= 0.01f)
 			{
 				break;
@@ -134,18 +137,4 @@ public static class Ballistics
 		Godot.Collections.Array<Rid> excl)
 	{
 		Vector3 far = entry + dir * maxDepth;
-		var query = PhysicsRayQueryParameters3D.Create(far, entry + dir * 0.005f, WorldMask);
-		query.CollideWithAreas = false;
-		query.CollideWithBodies = true;
-		query.Exclude = excl;
-
-		var hit = space.IntersectRay(query);
-		if (hit.Count == 0)
-		{
-			return -1f;
-		}
-
-		Vector3 exit = hit["position"].AsVector3();
-		return entry.DistanceTo(exit);
-	}
-}
+		var query = Physics
