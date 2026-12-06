@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using Tactical5v5.Core;
 using Tactical5v5.Economy;
+using Tactical5v5.Weapons;
 
 namespace Tactical5v5.Bots;
 
@@ -159,6 +160,7 @@ public partial class BotManager : Node
 	private void OnRoundStarted(int round)
 	{
 		GrenadeEffects.ClearAll(GetTree());
+		Tactical5v5.Models.EffectModels.ClearDecals();
 		RefreshAppearance();
 		AssignPlans();
 		ScheduleBuys();
