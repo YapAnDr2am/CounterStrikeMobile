@@ -6,7 +6,7 @@ using Tactical5v5.Weapons;
 namespace Tactical5v5.Player;
 
 // Адаптер: делает локального игрока участником матча.
-public sealed class PlayerMatchActor : IMatchActor, IBlindable
+public sealed class PlayerMatchActor : IMatchActor, IBlindable, ISideAware
 {
 	private readonly PlayerController _player;
 
@@ -40,5 +40,10 @@ public sealed class PlayerMatchActor : IMatchActor, IBlindable
 	public void Blind(float seconds)
 	{
 		GrenadeEffects.RaiseLocalFlashed(seconds);
+	}
+
+	public void SetSide(TeamSide side)
+	{
+		_player.View.SetSide(side);
 	}
 }
