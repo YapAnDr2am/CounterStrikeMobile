@@ -1,5 +1,6 @@
 using Godot;
 using Tactical5v5.Core;
+using Tactical5v5.Models;
 using Tactical5v5.Player;
 
 namespace Tactical5v5.Weapons;
@@ -39,12 +40,11 @@ public partial class GrenadeProjectile : RigidBody3D
 		MaxContactsReported = 4;
 
 		AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = 0.1f } });
-		AddChild(new MeshInstance3D
-		{
-			Mesh = new SphereMesh { Radius = 0.1f, Height = 0.2f },
-			MaterialOverride = new StandardMaterial3D { AlbedoColor = ColorFor(_data.Type) },
-			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-		});
+
+		Node3D model = EquipmentModels.Grenade(_data);
+		model.Scale = Vector3.One * 1.5f;
+		model.Position = new Vector3(0f, -0.07f, 0f);
+		AddChild(model);
 
 		BodyEntered += OnBodyEntered;
 	}
@@ -85,20 +85,19 @@ public partial class GrenadeProjectile : RigidBody3D
 		_done = true;
 		Vector3 pos = GlobalPosition;
 		Node parent = GetParent();
-		SceneTree tree = GetTree();
 
 		switch (_data.Type)
 		{
 			case GrenadeData.Frag:
 				Explode(pos);
-				Flash(parent, tree, pos, 1.2f, new Color(1f, 0.7f, 0.3f), 0.15f);
+				EffectModels.Explosion(parent, pos, 2.2f);
 				PlayAt(parent, pos, ProceduralSfx.Shot(1f), 60f);
 				SoundBus.Emit(pos, 60f, SoundKind.Shot, _thrower);
 				break;
 
 			case GrenadeData.Flash:
 				BlindAll(pos);
-				Flash(parent, tree, pos, 0.8f, Colors.White, 0.12f);
+				EffectModels.FlashBurst(parent, pos);
 				PlayAt(parent, pos, ProceduralSfx.Shot(0.5f), 45f);
 				SoundBus.Emit(pos, 45f, SoundKind.Shot, _thrower);
 				break;
@@ -178,35 +177,6 @@ public partial class GrenadeProjectile : RigidBody3D
 		return space.IntersectRay(query).Count == 0;
 	}
 
-	private static void Flash(Node parent, SceneTree tree, Vector3 pos, float radius, Color color, float seconds)
-	{
-		if (parent == null)
-		{
-			return;
-		}
-
-		var mesh = new MeshInstance3D
-		{
-			Mesh = new SphereMesh { Radius = radius, Height = radius * 2f },
-			MaterialOverride = new StandardMaterial3D
-			{
-				ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-				AlbedoColor = color
-			},
-			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-		};
-		parent.AddChild(mesh);
-		mesh.GlobalPosition = pos;
-
-		tree.CreateTimer(seconds).Timeout += () =>
-		{
-			if (GodotObject.IsInstanceValid(mesh))
-			{
-				mesh.QueueFree();
-			}
-		};
-	}
-
 	private static void PlayAt(Node parent, Vector3 pos, AudioStreamWav stream, float maxDistance)
 	{
 		if (parent == null)
@@ -225,17 +195,5 @@ public partial class GrenadeProjectile : RigidBody3D
 		player.GlobalPosition = pos;
 		player.Finished += player.QueueFree;
 		player.Play();
-	}
-
-	private static Color ColorFor(string type)
-	{
-		return type switch
-		{
-			GrenadeData.Frag => new Color(0.3f, 0.45f, 0.25f),
-			GrenadeData.Flash => new Color(0.9f, 0.9f, 0.6f),
-			GrenadeData.Smoke => new Color(0.6f, 0.65f, 0.7f),
-			GrenadeData.Fire => new Color(0.9f, 0.4f, 0.15f),
-			_ => new Color(0.4f, 0.4f, 0.45f)
-		};
 	}
 }
