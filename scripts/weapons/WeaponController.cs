@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using Tactical5v5.Core;
+using Tactical5v5.Models;
 using Tactical5v5.Player;
 
 namespace Tactical5v5.Weapons;
@@ -31,9 +32,7 @@ public partial class WeaponController : Node
 
 	private readonly List<HitReport> _reports = new List<HitReport>();
 	private readonly List<Vector3> _impacts = new List<Vector3>();
-
-	private StandardMaterial3D _tracerMaterial;
-	private StandardMaterial3D _impactMaterial;
+	private readonly List<Vector3> _normals = new List<Vector3>();
 
 	private double _nextFireTime;
 	private double _readyTime;
@@ -88,17 +87,6 @@ public partial class WeaponController : Node
 			_sfx[i] = new AudioStreamPlayer { VolumeDb = -3f };
 			AddChild(_sfx[i]);
 		}
-
-		_tracerMaterial = new StandardMaterial3D
-		{
-			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-			AlbedoColor = new Color(1f, 0.85f, 0.45f)
-		};
-		_impactMaterial = new StandardMaterial3D
-		{
-			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-			AlbedoColor = new Color(1f, 0.45f, 0.1f)
-		};
 	}
 
 	// ---------- Инвентарь ----------
@@ -360,9 +348,13 @@ public partial class WeaponController : Node
 
 		if (_view != null)
 		{
-			_view.Kick(melee ? 0.6f : 1f);
-			if (!melee)
+			if (melee)
 			{
+				_view.Attack();
+			}
+			else
+			{
+				_view.Kick(1f);
 				_view.Flash();
 			}
 		}
@@ -370,6 +362,9 @@ public partial class WeaponController : Node
 		if (!melee)
 		{
 			PlayShot(d);
+
+			Transform3D cam = _owner.Cam.GlobalTransform;
+			EffectModels.EjectShell(_owner.GetParent(), cam * new Vector3(0.12f, -0.1f, -0.3f), cam.Basis.X, cam.Basis.Y);
 		}
 
 		SoundBus.Emit(_owner.GlobalPosition, d.SoundRadius, SoundKind.Shot, _owner);
@@ -385,6 +380,7 @@ public partial class WeaponController : Node
 		Vector3 muzzle = _owner.Cam.GlobalTransform * new Vector3(0.14f, -0.12f, -0.6f);
 		float spread = ComputeSpread();
 		Godot.Collections.Array<Rid> exclude = _owner.Rig.GetRids();
+		Node root = _owner.GetParent();
 
 		int pellets = Mathf.Max(1, d.Pellets);
 		for (int i = 0; i < pellets; i++)
@@ -392,17 +388,19 @@ public partial class WeaponController : Node
 			Vector3 dir = ApplySpread(aim, spread);
 			_reports.Clear();
 			_impacts.Clear();
+			_normals.Clear();
 
-			Vector3 end = Ballistics.Trace(space, origin, dir, d, _owner, exclude, _reports, _impacts);
+			Vector3 end = Ballistics.Trace(space, origin, dir, d, _owner, exclude, _reports, _impacts, _normals);
 
 			if (d.MagSize > 0)
 			{
-				SpawnTracer(muzzle, end);
+				EffectModels.Tracer(root, muzzle, end);
 			}
 
-			foreach (Vector3 impact in _impacts)
+			for (int k = 0; k < _impacts.Count; k++)
 			{
-				SpawnImpact(impact);
+				Vector3 n = k < _normals.Count ? _normals[k] : Vector3.Up;
+				EffectModels.BulletHole(root, _impacts[k], n, pellets == 1);
 			}
 
 			foreach (HitReport report in _reports)
@@ -475,7 +473,7 @@ public partial class WeaponController : Node
 		_shotIndex = Mathf.Min(_shotIndex + 1, last);
 	}
 
-	// ---------- Эффекты ----------
+	// ---------- Звук ----------
 
 	private void PlayShot(WeaponData d)
 	{
@@ -493,65 +491,5 @@ public partial class WeaponController : Node
 		p.Stream = ProceduralSfx.Click();
 		p.PitchScale = 1f;
 		p.Play();
-	}
-
-	private void SpawnTracer(Vector3 from, Vector3 to)
-	{
-		float len = from.DistanceTo(to);
-		if (len < 0.5f)
-		{
-			return;
-		}
-
-		Node root = _owner.GetParent();
-		if (root == null)
-		{
-			return;
-		}
-
-		var mesh = new MeshInstance3D
-		{
-			Mesh = new BoxMesh { Size = new Vector3(0.015f, 0.015f, len) },
-			MaterialOverride = _tracerMaterial,
-			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-		};
-		root.AddChild(mesh);
-		mesh.GlobalPosition = (from + to) * 0.5f;
-
-		Vector3 dir = (to - from) / len;
-		Vector3 up = Mathf.Abs(dir.Y) > 0.99f ? Vector3.Right : Vector3.Up;
-		mesh.LookAt(to, up);
-
-		Despawn(mesh, 0.06);
-	}
-
-	private void SpawnImpact(Vector3 point)
-	{
-		Node root = _owner.GetParent();
-		if (root == null)
-		{
-			return;
-		}
-
-		var mesh = new MeshInstance3D
-		{
-			Mesh = new BoxMesh { Size = new Vector3(0.07f, 0.07f, 0.07f) },
-			MaterialOverride = _impactMaterial,
-			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-		};
-		root.AddChild(mesh);
-		mesh.GlobalPosition = point;
-		Despawn(mesh, 1.0);
-	}
-
-	private void Despawn(Node node, double seconds)
-	{
-		GetTree().CreateTimer(seconds).Timeout += () =>
-		{
-			if (GodotObject.IsInstanceValid(node))
-			{
-				node.QueueFree();
-			}
-		};
 	}
 }
