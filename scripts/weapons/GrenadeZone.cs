@@ -1,5 +1,6 @@
 using Godot;
 using Tactical5v5.Core;
+using Tactical5v5.Models;
 using Tactical5v5.Player;
 
 namespace Tactical5v5.Weapons;
@@ -22,7 +23,7 @@ public partial class GrenadeZone : Node3D
 	private float _life;
 	private float _tick;
 	private object _smokeToken;
-	private MeshInstance3D _mesh;
+	private Node3D _mesh;
 	private AudioStreamPlayer3D _sfx;
 	private readonly RandomNumberGenerator _rng = new RandomNumberGenerator();
 
@@ -55,44 +56,19 @@ public partial class GrenadeZone : Node3D
 		switch (_kind)
 		{
 			case ZoneKind.Smoke:
-				_mesh = new MeshInstance3D
-				{
-					Mesh = new SphereMesh { Radius = r, Height = r * 2f, RadialSegments = 24, Rings = 12 },
-					MaterialOverride = new StandardMaterial3D
-					{
-						AlbedoColor = new Color(0.75f, 0.76f, 0.8f, 0.9f),
-						Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-						ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-					},
-					CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
-				};
+				_mesh = EffectModels.Smoke(r, _data.Duration);
 				AddChild(_mesh);
 				_smokeToken = GrenadeEffects.AddSmoke(GlobalPosition, r);
 				break;
 
 			case ZoneKind.Fire:
-				_mesh = new MeshInstance3D
-				{
-					Mesh = new CylinderMesh { TopRadius = r, BottomRadius = r, Height = 0.15f },
-					MaterialOverride = new StandardMaterial3D
-					{
-						AlbedoColor = new Color(1f, 0.4f, 0.1f, 0.55f),
-						Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-						ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-					},
-					CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-					Position = new Vector3(0f, 0.08f, 0f)
-				};
+				_mesh = EffectModels.Fire(r, _data.Duration);
 				AddChild(_mesh);
 				break;
 
 			case ZoneKind.Decoy:
-				_mesh = new MeshInstance3D
-				{
-					Mesh = new BoxMesh { Size = new Vector3(0.12f, 0.2f, 0.12f) },
-					MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.3f, 0.3f, 0.35f) },
-					Position = new Vector3(0f, 0.1f, 0f)
-				};
+				_mesh = EquipmentModels.Grenade(_data);
+				_mesh.Position = new Vector3(0f, 0.02f, 0f);
 				AddChild(_mesh);
 				_sfx = new AudioStreamPlayer3D
 				{
@@ -123,7 +99,6 @@ public partial class GrenadeZone : Node3D
 		switch (_kind)
 		{
 			case ZoneKind.Smoke:
-				_mesh.Scale = Vector3.One * Mathf.Lerp(0.25f, 1f, Mathf.Clamp(_life / 0.6f, 0f, 1f));
 				break;
 
 			case ZoneKind.Fire:
