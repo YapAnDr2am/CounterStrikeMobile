@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using Tactical5v5.Economy;
+using Tactical5v5.Models;
 
 namespace Tactical5v5.Core;
 
@@ -24,8 +25,8 @@ public partial class BombController : Node3D
 	public event Action Detonated;
 
 	private MatchManager _match;
-	private MeshInstance3D _mesh;
-	private StandardMaterial3D _material;
+	private Node3D _case;
+	private BombModel _device;
 	private AudioStreamPlayer3D _beep;
 	private float _time;
 	private float _beepTimer;
@@ -69,15 +70,12 @@ public partial class BombController : Node3D
 
 	public override void _Ready()
 	{
-		_material = new StandardMaterial3D { AlbedoColor = new Color(0.2f, 0.2f, 0.22f), Roughness = 0.7f };
-		_mesh = new MeshInstance3D
-		{
-			Mesh = new BoxMesh { Size = new Vector3(0.32f, 0.14f, 0.22f) },
-			MaterialOverride = _material,
-			Position = new Vector3(0f, 0.07f, 0f),
-			Visible = false
-		};
-		AddChild(_mesh);
+		_case = EquipmentModels.Briefcase();
+		_case.Visible = false;
+		AddChild(_case);
+
+		_device = new BombModel { Visible = false };
+		AddChild(_device);
 
 		_beep = new AudioStreamPlayer3D
 		{
@@ -100,9 +98,15 @@ public partial class BombController : Node3D
 		Progress = 0f;
 		TimeLeft = EconomyConfig.BombTimer;
 		_beepTimer = 0f;
-		if (_mesh != null)
+
+		if (_case != null)
 		{
-			_mesh.Visible = false;
+			_case.Visible = false;
+		}
+
+		if (_device != null)
+		{
+			_device.Visible = false;
 		}
 	}
 
@@ -385,28 +389,20 @@ public partial class BombController : Node3D
 	{
 		_time += dt;
 
-		bool show = State == BombState.Dropped || State == BombState.Planting
-			|| State == BombState.Planted || State == BombState.Defused;
-		_mesh.Visible = show;
+		bool device = State == BombState.Planting || State == BombState.Planted || State == BombState.Defused;
+		_case.Visible = State == BombState.Dropped;
+		_device.Visible = device;
 
 		if (State == BombState.Planting && Planter != null)
 		{
 			GlobalPosition = Planter.Position;
 		}
 
-		if (State == BombState.Planted)
+		if (device)
 		{
 			float fraction = 1f - TimeLeft / EconomyConfig.BombTimer;
 			bool on = Mathf.Sin(_time * (6f + 14f * fraction)) > 0.3f;
-			_material.AlbedoColor = on ? new Color(1f, 0.15f, 0.1f) : new Color(0.2f, 0.2f, 0.22f);
-		}
-		else if (State == BombState.Defused)
-		{
-			_material.AlbedoColor = new Color(0.3f, 0.7f, 0.3f);
-		}
-		else
-		{
-			_material.AlbedoColor = new Color(0.2f, 0.2f, 0.22f);
+			_device.SetState(State, TimeLeft, on);
 		}
 	}
 }
