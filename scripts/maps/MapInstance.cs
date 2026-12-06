@@ -3,7 +3,7 @@ using Tactical5v5.Core;
 
 namespace Tactical5v5.Maps;
 
-// Строит карту из MapData: пол, стены, укрытия, зоны закладки, свет и навмеш.
+// Строит карту из MapData: пол, стены, коллизии укрытий, реквизит, зоны закладки, свет и навмеш.
 // Порядок: MapInstance.Create → AddChild → Build → ApplySpawns.
 public partial class MapInstance : Node3D
 {
@@ -17,7 +17,6 @@ public partial class MapInstance : Node3D
 	private NavigationRegion3D _nav;
 	private StandardMaterial3D _floorMat;
 	private StandardMaterial3D _wallMat;
-	private StandardMaterial3D _crateMat;
 
 	public static MapInstance Create(MapData data)
 	{
@@ -43,7 +42,6 @@ public partial class MapInstance : Node3D
 
 		_floorMat = Mat(Data.Floor);
 		_wallMat = Mat(Data.Wall);
-		_crateMat = Mat(Data.Crate);
 
 		// Всё, что влияет на навигацию, лежит внутри региона.
 		_nav = new NavigationRegion3D
@@ -68,8 +66,19 @@ public partial class MapInstance : Node3D
 
 		foreach (MapBox box in Data.Boxes)
 		{
-			AddSolid(box.Center, box.Size, box.IsCrate ? _crateMat : _wallMat);
+			if (box.IsCrate)
+			{
+				// Вид ящиков рисует MapDecor одним MultiMesh, здесь только коллизия.
+				AddCollision(box.Center, box.Size);
+			}
+			else
+			{
+				AddSolid(box.Center, box.Size, _wallMat);
+			}
 		}
+
+		// Реквизит: визуал в корне, коллизии внутри региона (попадут в навмеш).
+		MapDecor.Build(this, _nav, Data);
 
 		// Зоны закладки лежат вне региона и не попадают в навмеш.
 		foreach (MapSite site in Data.Sites)
@@ -157,8 +166,16 @@ public partial class MapInstance : Node3D
 		body.AddChild(new MeshInstance3D
 		{
 			Mesh = new BoxMesh { Size = size },
-			MaterialOverride = material
+			MaterialOverride = material,
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
 		});
+		body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+		_nav.AddChild(body);
+	}
+
+	private void AddCollision(Vector3 center, Vector3 size)
+	{
+		var body = new StaticBody3D { Position = center };
 		body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
 		_nav.AddChild(body);
 	}
