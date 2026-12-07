@@ -62,6 +62,17 @@ public partial class ModelGallery : Node3D
 		_items.Add(("Бомба", 0f, (view, side) => new BombModel()));
 		_items.Add(("Чемоданчик", 0f, (view, side) => EquipmentModels.Briefcase()));
 
+		for (int i = 0; i < 5; i++)
+		{
+			int variant = i;
+			_items.Add(($"Персонаж: {CharacterModels.VariantNames[variant]}", 0f, (view, side) =>
+			{
+				var preview = new CharacterPreview();
+				preview.Setup(side, variant, WeaponDb.Get("rifle_r4"));
+				return preview;
+			}));
+		}
+
 		BuildUi();
 		ShowCurrent();
 	}
