@@ -3,6 +3,7 @@ using Tactical5v5.Bots;
 using Tactical5v5.Maps;
 using Tactical5v5.Player;
 using Tactical5v5.UI;
+using Tactical5v5.Weapons;
 
 namespace Tactical5v5.Core;
 
@@ -54,6 +55,10 @@ public partial class MatchTest : Node3D
 		_bots.Init(_match, TeamId.A);
 		_bots.FillTeam(TeamId.A, 5, BotDifficulty.Normal);
 		_bots.FillTeam(TeamId.B, 5, _enemyDifficulty);
+
+		var drops = new DropManager();
+		AddChild(drops);
+		drops.Init(_match, _local);
 
 		BuildHud();
 		BuildDebugButtons(data);
